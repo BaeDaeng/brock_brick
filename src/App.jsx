@@ -8,10 +8,8 @@ const App = () => {
   const [attempts, setAttempts] = useState(1);
   const [timeElapsed, setTimeElapsed] = useState(0);
 
-  // Restart 버튼 마우스 호버 상태를 추적하는 Ref
   const isHoveringRestartRef = useRef(false);
 
-  // 게임 내부 상태를 관리하는 Ref
   const gameState = useRef({
     isPlaying: true,
     ball: { x: 240, y: 280, dx: 4, dy: -4, radius: 8, speed: 5.6 },
@@ -20,7 +18,6 @@ const App = () => {
     brickInfo: { rowCount: 4, columnCount: 6, width: 65, height: 20, padding: 10, offsetTop: 30, offsetLeft: 20 }
   });
 
-  // 블럭 초기화 함수
   const initBricks = () => {
     const state = gameState.current;
     state.bricks = [];
@@ -32,7 +29,6 @@ const App = () => {
     }
   };
 
-  // 완전히 처음부터 다시 시작
   const fullRestartGame = () => {
     const state = gameState.current;
     initBricks();
@@ -45,16 +41,13 @@ const App = () => {
     setTimeElapsed(0); 
   };
 
-  // 단축키 이벤트 (이스터에그 & 스페이스바 클릭 판정)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // 7번 키를 누르면 즉시 클리어 (테스트용 이스터에그)
       if (e.key === '7') {
         gameState.current.isPlaying = false;
         setIsCleared(true);
       }
       
-      // 마우스 커서가 버튼 위에 있을 때 스페이스바를 누르면 클릭 판정
       if (e.code === 'Space' && isHoveringRestartRef.current) {
         e.preventDefault();
         fullRestartGame();
@@ -65,7 +58,6 @@ const App = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 타이머 로직 (1초마다 증가)
   useEffect(() => {
     let timerId;
     if (!isGameOver && !isCleared) {
@@ -83,7 +75,6 @@ const App = () => {
 
     initBricks();
 
-    // 그리기 함수들
     const drawBall = (state) => {
       ctx.beginPath();
       ctx.arc(state.ball.x, state.ball.y, state.ball.radius, 0, Math.PI * 2);
@@ -120,7 +111,6 @@ const App = () => {
       }
     };
 
-    // 충돌 감지 및 클리어 체크
     const collisionDetection = (state) => {
       const { brickInfo, bricks, ball } = state;
       let activeBricks = 0;
@@ -144,14 +134,12 @@ const App = () => {
         }
       }
 
-      // 모든 블럭을 깼을 경우
       if (activeBricks === 0 && state.isPlaying) {
         state.isPlaying = false;
         setIsCleared(true);
       }
     };
 
-    // 메인 게임 루프
     const draw = () => {
       const state = gameState.current;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -162,16 +150,13 @@ const App = () => {
       collisionDetection(state);
 
       if (state.isPlaying) {
-        // 좌우 벽 충돌
         if (state.ball.x + state.ball.dx > canvas.width - state.ball.radius || state.ball.x + state.ball.dx < state.ball.radius) {
           state.ball.dx = -state.ball.dx;
         }
         
-        // 윗벽 충돌
         if (state.ball.y + state.ball.dy < state.ball.radius) {
           state.ball.dy = -state.ball.dy;
         } 
-        // 바닥 충돌 로직
         else if (state.ball.y + state.ball.dy > canvas.height - state.ball.radius - 10) { 
           if (state.ball.x > state.paddle.x && state.ball.x < state.paddle.x + state.paddle.width) {
             const paddleCenter = state.paddle.x + state.paddle.width / 2;
@@ -183,7 +168,6 @@ const App = () => {
             state.ball.dy = -state.ball.speed * Math.cos(bounceAngle);
             
           } else if (state.ball.y + state.ball.dy > canvas.height - state.ball.radius) {
-            // 바닥으로 완전히 떨어짐
             state.isPlaying = false;
             setIsGameOver(true);
             setAttempts((prev) => prev + 1); 
@@ -202,11 +186,13 @@ const App = () => {
     return () => cancelAnimationFrame(animationFrameId);
   }, []);
 
-  // 마우스 이동 (PC)
+  // 마우스 이동 (반응형 화면에 맞춘 좌표 보정)
   const handleMouseMove = (e) => {
     const canvas = canvasRef.current;
     if (!canvas || isCleared) return;
-    const relativeX = e.clientX - canvas.getBoundingClientRect().left;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width; // CSS 크기와 실제 캔버스 해상도의 비율 계산
+    const relativeX = (e.clientX - rect.left) * scaleX;
     const state = gameState.current;
     
     if (relativeX > 0 && relativeX < canvas.width) {
@@ -214,11 +200,13 @@ const App = () => {
     }
   };
 
-  // 터치 이동 (모바일)
+  // 터치 이동 (반응형 화면에 맞춘 좌표 보정)
   const handleTouchMove = (e) => {
     const canvas = canvasRef.current;
     if (!canvas || isCleared) return;
-    const relativeX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const relativeX = (e.touches[0].clientX - rect.left) * scaleX;
     const state = gameState.current;
 
     if (relativeX > 0 && relativeX < canvas.width) {
@@ -226,7 +214,6 @@ const App = () => {
     }
   };
 
-  // 공을 떨어뜨렸을 때 이어하기 (화면 클릭)
   const continueGame = () => {
     const state = gameState.current;
     if (isGameOver && !isCleared) {
@@ -249,7 +236,7 @@ const App = () => {
       <div className="canvas-wrapper">
         <canvas
           ref={canvasRef}
-          width={480}
+          width={480} // 캔버스의 내부 해상도는 고정
           height={320}
           onMouseMove={handleMouseMove}
           onTouchMove={handleTouchMove}
@@ -257,7 +244,6 @@ const App = () => {
           onTouchStart={continueGame}
         />
         
-        {/* 클리어 시 오버레이 */}
         {isCleared && (
           <div className="overlay">
             <h2>Game Clear! 🎉</h2>
@@ -273,12 +259,11 @@ const App = () => {
           </div>
         )}
 
-        {/* 게임 오버 시 오버레이 */}
         {isGameOver && !isCleared && (
           <div className="overlay game-over" onClick={continueGame} onTouchStart={continueGame}>
             <h2>Oops!</h2>
             <p style={{ fontSize: '1rem', color: '#ccc', cursor: 'pointer' }}>
-              화면을 클릭하여 계속하세요
+              화면을 터치/클릭하여 계속하세요
             </p>
           </div>
         )}
@@ -291,4 +276,4 @@ const App = () => {
   );
 };
 
-export default App;77
+export default App;
